@@ -1,7 +1,11 @@
-# 说点啥定制版：合并上游最新正式版 → 构建两个平台 → 发布到 GitHub Releases。只能手动触发。
+# 说点啥定制版：合并上游最新正式版 → 构建两个平台 → 发布到 GitHub Releases。
+# 每天自动检查一次，已经发布过对应版本就直接结束；也可以手动触发。
 name: BiBi Sync & Release
 
 on:
+  schedule:
+    # UTC 02:17（北京时间 10:17）
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       force_build:
