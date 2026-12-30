@@ -23,6 +23,8 @@ vi.mock('@/services/runtimeConfig', () => ({
   getOfficialUpdateBaseUrl: () => 'https://updates.test',
   isOfficialUpdateChannel: () => true,
 }))
+// 定制版关掉了官方更新源；这里测的是上游那套更新流程本身
+vi.mock('../forkChannel', () => ({ OFFICIAL_UPDATES_DISABLED: false }))
 vi.mock('../updateChecker', () => ({
   checkVersionUpdate: mocks.check,
   compareVersions: () => 1,

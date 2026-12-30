@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { ChevronRight, CirclePlay, Github, Loader2, RefreshCw } from 'lucide-react'
 import { open as shellOpen } from '@tauri-apps/plugin-shell'
 import { getAutoUpdateState, onAutoUpdateChange, checkForUpdateNow, installPendingUpdate, type AutoUpdateState } from '@/features/update/autoUpdate'
+import { OFFICIAL_UPDATES_DISABLED } from '@/features/update/forkChannel'
 import { RELEASE_HIGHLIGHTS } from '@/features/update/releaseHighlights'
 import appIcon from '@/assets/icon-128.png'
 import { BrandWordmark } from '@/components/ui/brand-wordmark'
@@ -16,7 +17,7 @@ import { SettingsGroup } from '@/features/settings/SettingsLayout'
 
 const currentVersion = __APP_VERSION__
 
-const REPO_URL = 'https://github.com/crosswk/SayIt'
+const REPO_URL = 'https://github.com/BryceWG/SayIt-BiBi'
 const RELEASES_URL = `${REPO_URL}/releases`
 
 // 三个按钮同宽，上下对成一列；定宽还为了检查、下载、安装几种状态切换时不跳。英文「Check for updates」长，单独一档。
@@ -105,7 +106,7 @@ export default function About() {
   const busy = checking || downloading || installing || ready
   const statusLine = [updateStatusText, !busy && checkedAt ? formatLastChecked(checkedAt) : null]
     .filter(Boolean)
-    .join(' · ') || t('about.neverChecked')
+    .join(' · ') || t(OFFICIAL_UPDATES_DISABLED ? 'about.manualUpdate' : 'about.neverChecked')
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -147,7 +148,7 @@ export default function About() {
               <Button variant="outline" size="xs" className={actionClass} onClick={() => void shellOpen(RELEASES_URL)}>
                 {t('about.allReleases')}
               </Button>
-              {updateAction}
+              {!OFFICIAL_UPDATES_DISABLED && updateAction}
             </div>
           )}
           // 待安装时补一句"不装也会装上"：用户在这一页才有机会知道退出兜底那条路

@@ -27,6 +27,7 @@ import { addRuntimeEvent } from '@/services/debugLog'
 import { getOfficialUpdateBaseUrl, getUpdateBaseUrl, isOfficialUpdateChannel } from '@/services/runtimeConfig'
 import { getState as getRecorderState } from '@/services/recorder'
 import { t } from '@/i18n'
+import { OFFICIAL_UPDATES_DISABLED } from './forkChannel'
 
 /** 已下载待安装的包。持久化到设置里，重启后仍然知道装过什么。 */
 export interface PendingUpdate {
@@ -195,6 +196,7 @@ async function ensureDownloaded(info: VersionInfo): Promise<void> {
 
 /** 检查一次，发现新版本就在后台下载。所有触发路径最终都走这里。 */
 async function runCheckAndDownload(): Promise<void> {
+  if (OFFICIAL_UPDATES_DISABLED) return
   if (currentState.phase === 'installing') return
   if (inFlight) { await inFlight; return }
 
@@ -253,6 +255,12 @@ export async function startUpdateService(): Promise<void> {
   // 整个函数包一层：调用方是 `void startUpdateService()`，没有 catch，
   // 这里任何一处抛异常都会被 Promise 静默吞掉，表现成"更新功能毫无反应"。
   try {
+    if (OFFICIAL_UPDATES_DISABLED) {
+      // 数据目录和官方版共用：官方版下载过还没装的包必须清掉，否则退出时 Rust 会把它装上
+      await clearPending()
+      addRuntimeEvent('info', 'update', 'official update source is disabled in this build')
+      return
+    }
     const current = readCurrentVersion()
     // 第一条日志无条件写，且带上我们认为自己是哪个版本 —— 排查时先看这行在不在，
     // 不在就说明服务压根没启动，在就往下看 check finished 那行看到了什么。
