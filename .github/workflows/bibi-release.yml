@@ -125,10 +125,10 @@ jobs:
           (cd release && sha256sum SayIt-* > SHA256SUMS.txt)
 
           cat > notes.md <<EOF
-          基于上游 [${UPSTREAM_REPO} ${BASE_TAG}](https://github.com/${UPSTREAM_REPO}/releases/tag/${BASE_TAG}) 构建，增加了「说点啥 (BiBi)」语音识别服务，可以把手机上的说点啥当作识别引擎。
+          基于官方 [SayIt ${BASE_TAG}](https://github.com/${UPSTREAM_REPO}/releases/tag/${BASE_TAG})，新增「说点啥 (BiBi)」：把手机上的说点啥用作电脑的语音识别。
 
           ### 安装说明
-          - 本版会替换官方版 SayIt，原有设置和历史记录继续沿用。它不会自动更新，新版本请到本页下载。
+          - 安装后会替换官方版 SayIt，设置和历史记录都会保留。此版本不会自动更新，新版本请到 Releases 页面下载。
           - macOS（Apple Silicon）：安装包没有经过苹果公证。如果提示「已损坏」或「无法打开」，拖入「应用程序」后在终端执行下面这条命令；更新后可能需要重新授权辅助功能。
             \`\`\`bash
             xattr -dr com.apple.quarantine /Applications/SayIt.app
