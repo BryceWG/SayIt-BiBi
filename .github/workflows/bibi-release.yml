@@ -1,0 +1,150 @@
+# 说点啥定制版：合并上游最新正式版 → 构建两个平台 → 发布到 GitHub Releases。只能手动触发。
+name: BiBi Sync & Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: '不同步上游，直接用当前 main 发布一版'
+        type: boolean
+        default: false
+      release_tag:
+        description: '自定义版本标签（仅勾选上一项时生效，留空自动生成）'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bibi-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: crosswk/SayIt
+
+jobs:
+  sync:
+    name: Merge upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.sync.outputs.should_build }}
+      release_tag: ${{ steps.sync.outputs.release_tag }}
+      base_tag: ${{ steps.sync.outputs.base_tag }}
+      sha: ${{ steps.sync.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve version and merge
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_BUILD: ${{ inputs.force_build }}
+          CUSTOM_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          if [ "$FORCE_BUILD" = "true" ]; then
+            BASE_TAG="v$(jq -r .version client/package.json)"
+            RELEASE_TAG="${CUSTOM_TAG:-${BASE_TAG}-bibi.${GITHUB_RUN_NUMBER}}"
+          else
+            # releases/latest 不含草稿和预发布版
+            BASE_TAG="$(gh api "repos/${UPSTREAM_REPO}/releases/latest" --jq .tag_name)"
+            RELEASE_TAG="${BASE_TAG}-bibi"
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$FORCE_BUILD" = "true" ]; then
+              echo "::error::${RELEASE_TAG} 已经发布过，请换一个标签"
+              exit 1
+            fi
+            echo "${RELEASE_TAG} 已经发布过，上游没有新的正式版" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$FORCE_BUILD" != "true" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch --no-tags "https://github.com/${UPSTREAM_REPO}.git" "refs/tags/${BASE_TAG}"
+            if ! git merge --no-edit -m "chore: merge upstream ${UPSTREAM_REPO} ${BASE_TAG}" FETCH_HEAD; then
+              {
+                echo "### 合并上游 ${BASE_TAG} 时有冲突，没有构建"
+                echo
+                git diff --name-only --diff-filter=U | sed 's/^/- /'
+                echo
+                echo "在本地解决并推送 main 之后，重新运行本流程即可："
+                echo '```bash'
+                echo "git fetch https://github.com/${UPSTREAM_REPO}.git refs/tags/${BASE_TAG}"
+                echo "git merge FETCH_HEAD"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::合并上游 ${BASE_TAG} 时有冲突，冲突文件见本次运行的摘要"
+              exit 1
+            fi
+            git push origin HEAD:main
+          fi
+
+          {
+            echo "should_build=true"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "base_tag=${BASE_TAG}"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.should_build == 'true'
+    uses: ./.github/workflows/bibi-build.yml
+    with:
+      ref: ${{ needs.sync.outputs.sha }}
+
+  release:
+    name: Publish GitHub Release
+    needs: [sync, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.sync.outputs.release_tag }}
+          BASE_TAG: ${{ needs.sync.outputs.base_tag }}
+          SHA: ${{ needs.sync.outputs.sha }}
+        run: |
+          set -euo pipefail
+          mkdir release
+          find artifacts/macos-arm64 -name '*.dmg' -exec mv {} "release/SayIt-${TAG}-macos-arm64.dmg" \;
+          find artifacts/windows-x64 -name '*.exe' -exec mv {} "release/SayIt-${TAG}-windows-x64-setup.exe" \;
+          (cd release && sha256sum SayIt-* > SHA256SUMS.txt)
+
+          cat > notes.md <<EOF
+          基于上游 [${UPSTREAM_REPO} ${BASE_TAG}](https://github.com/${UPSTREAM_REPO}/releases/tag/${BASE_TAG}) 构建，增加了「说点啥 (BiBi)」语音识别服务，可以把手机上的说点啥当作识别引擎。
+
+          ### 安装说明
+          - 本版会替换官方版 SayIt，原有设置和历史记录继续沿用。它不会自动更新，新版本请到本页下载。
+          - macOS（Apple Silicon）：安装包没有经过苹果公证。如果提示「已损坏」或「无法打开」，拖入「应用程序」后在终端执行下面这条命令；更新后可能需要重新授权辅助功能。
+            \`\`\`bash
+            xattr -dr com.apple.quarantine /Applications/SayIt.app
+            \`\`\`
+          - Windows（x64）：安装包没有签名。SmartScreen 拦截时点「更多信息」→「仍要运行」。
+
+          ### SHA256
+          \`\`\`
+          $(cat release/SHA256SUMS.txt)
+          \`\`\`
+
+          源代码：https://github.com/${GITHUB_REPOSITORY}/tree/${SHA}（AGPL-3.0）
+          EOF
+
+          gh release create "$TAG" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "SayIt BiBi ${TAG}" \
+            --notes-file notes.md
