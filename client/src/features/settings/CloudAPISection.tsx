@@ -709,7 +709,8 @@ export default function CloudAPISection() {
     const draftModelOption = resolveAsrModelOption(draft)
     const draftCustomModel = draftEntry?.allowsCustomModel === true
       && (customModelOpen || isCustomAsrModel(draftEntry, draft.model))
-    const keyLabel = draftIsDoubao ? doubaoKeyLabel(draft.console) : 'API Key'
+    const draftIsBibi = draftPlatform === 'bibi'
+    const keyLabel = draftIsDoubao ? doubaoKeyLabel(draft.console) : draftIsBibi ? t('asr.bibiKey') : 'API Key'
     return (
       <Modal
         title={draftIsNew ? t('asr.editorNew') : t('asr.editorEdit')}
@@ -778,11 +779,11 @@ export default function CloudAPISection() {
                 value={draft.apiUrl}
                 onChange={(e) => patchDraft({ apiUrl: e.target.value })}
                 onKeyDown={(e) => { if (e.key === 'Enter') void handleSaveDraft() }}
-                placeholder={draftEntry?.urlPlaceholder ?? ''}
+                placeholder={draftModelOption.urlPlaceholder ?? draftEntry?.urlPlaceholder ?? ''}
                 className={inputClass}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                {draftPlatform === 'bibi' ? t('asr.bibiUrlHint') : draftModelOption.requiresCustomUrl ? t('asr.apiUrlHint') : t('asr.apiUrlOptionalHint')}
+                {draftModelOption.urlHint ?? (draftModelOption.requiresCustomUrl ? t('asr.apiUrlHint') : t('asr.apiUrlOptionalHint'))}
               </p>
             </div>
           )}
@@ -929,7 +930,7 @@ export default function CloudAPISection() {
               value={draft.apiKey}
               onChange={(v) => patchDraft({ apiKey: v })}
               onSubmit={() => void handleSaveDraft()}
-              placeholder={t('asr.keyPlaceholder', { platform: platformInfo.label, keyLabel })}
+              placeholder={draftIsBibi ? t('asr.bibiKeyPlaceholder') : t('asr.keyPlaceholder', { platform: platformInfo.label, keyLabel })}
               className={inputClass}
             />
             {/\s/.test(draft.apiKey) && (
@@ -954,7 +955,7 @@ export default function CloudAPISection() {
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <button type="button" onClick={() => void shellOpen(platformInfo.consoleUrl)} className={linkClass}>
-                {t('asr.openConsole', { platform: platformInfo.label })}
+                {draftIsBibi ? t('asr.bibiHomepage') : t('asr.openConsole', { platform: platformInfo.label })}
                 <ExternalLink className="h-3 w-3" aria-hidden />
               </button>
               {/* 配置文档只对豆包显示。别的平台都是「去控制台复制一把 API Key」，

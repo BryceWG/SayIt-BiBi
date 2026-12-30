@@ -28,7 +28,7 @@ import {
 } from '../asrProviderCatalog'
 
 function profile(over: Partial<AsrProfile> = {}): AsrProfile {
-  return { ...emptyAsrProfile(), ...over }
+  return { ...emptyAsrProfile('doubao'), ...over }
 }
 
 describe('ASR_PROVIDERS 结构性不变量', () => {
@@ -270,9 +270,9 @@ describe('ASR_PROVIDERS 结构性不变量', () => {
     }
   })
 
-  /** 卡片顺序就是推荐顺序，前两名钉住 */
-  it('推荐顺序：豆包第一，千问第二', () => {
-    expect(ASR_PROVIDERS.slice(0, 2).map((p) => p.id)).toEqual(['doubao', 'qwen'])
+  /** 卡片顺序就是推荐顺序，前三名钉住（说点啥是本定制版加在最前面的） */
+  it('推荐顺序：说点啥、豆包、千问', () => {
+    expect(ASR_PROVIDERS.slice(0, 3).map((p) => p.id)).toEqual(['bibi', 'doubao', 'qwen'])
   })
 
   /**

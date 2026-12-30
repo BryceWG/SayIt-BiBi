@@ -147,6 +147,9 @@ export interface AsrModelOption {
   supportsCustomUrl?: boolean
   /** 地址是必填的（协议卡），不是可选覆盖 */
   requiresCustomUrl?: boolean
+  /** 地址栏的占位示例和说明，同一张卡里不同接口的地址写法不同时才填；不填用卡片的和通用的 */
+  urlPlaceholder?: string
+  urlHint?: string
 }
 
 export interface AsrProviderEntry {
@@ -300,6 +303,41 @@ const OPENROUTER_MODELS: AsrModelOption[] = OPENROUTER_SLUGS.map((id) => ({
  *   · 这些准确率结论来自实际使用对比，不是跑分。改结论前先真用一遍。
  */
 export const ASR_PROVIDERS: AsrProviderEntry[] = [
+  /**
+   * 说点啥（BiBi-Keyboard）：手机当识别引擎，实现在 providers/asr_bibi.rs。
+   * 两项是手机端的两个接口，不是两个模型；用哪个识别引擎在手机上选。
+   */
+  {
+    id: 'bibi',
+    get label() { return t('asrProvider.bibi') },
+    platform: 'bibi',
+    // 局域网直连，不需要海外网络
+    availability: 'mainland_china',
+    get blurb() { return t('asrProvider.bibiBlurb') },
+    models: [
+      {
+        id: 'bibi-websocket',
+        provider: 'bibi_ws',
+        get blurb() { return t('asrProvider.bibiWsBlurb') },
+        // 和手机上复制出来的写法一致
+        urlPlaceholder: 'ws://192.168.1.5:16482/v1/bibi/ws',
+        get urlHint() { return t('asr.bibiWsUrlHint') },
+        streaming: true,
+        supportsCustomUrl: true,
+        requiresCustomUrl: true,
+      },
+      {
+        id: 'bibi-transcriptions',
+        provider: 'bibi_transcribe',
+        get blurb() { return t('asrProvider.bibiBatchBlurb') },
+        // 和手机上复制出来的写法一致
+        urlPlaceholder: 'http://192.168.1.5:16482/v1',
+        get urlHint() { return t('asr.bibiBatchUrlHint') },
+        supportsCustomUrl: true,
+        requiresCustomUrl: true,
+      },
+    ],
+  },
   {
     id: 'doubao',
     get label() { return t('asrProvider.doubao') },
@@ -566,36 +604,6 @@ export const ASR_PROVIDERS: AsrProviderEntry[] = [
     availability: 'global',
     get blurb() { return t('asrProvider.xaiBlurb') },
     models: [{ id: 'grok-voice-transcribe-2.0', provider: 'xai_stt', streaming: true }],
-  },
-  /**
-   * 说点啥（BiBi-Keyboard）：手机当识别引擎，实现在 providers/asr_bibi.rs。
-   * 两项是手机端的两个接口，不是两个模型；用哪个识别引擎在手机上选。
-   */
-  {
-    id: 'bibi',
-    get label() { return t('asrProvider.bibi') },
-    platform: 'bibi',
-    // 局域网直连，不需要海外网络
-    availability: 'mainland_china',
-    get blurb() { return t('asrProvider.bibiBlurb') },
-    urlPlaceholder: 'http://192.168.1.5:16482',
-    models: [
-      {
-        id: 'bibi-websocket',
-        provider: 'bibi_ws',
-        get blurb() { return t('asrProvider.bibiWsBlurb') },
-        streaming: true,
-        supportsCustomUrl: true,
-        requiresCustomUrl: true,
-      },
-      {
-        id: 'bibi-transcriptions',
-        provider: 'bibi_transcribe',
-        get blurb() { return t('asrProvider.bibiBatchBlurb') },
-        supportsCustomUrl: true,
-        requiresCustomUrl: true,
-      },
-    ],
   },
   /**
    * ── 「协议卡」：不是某一家服务商，而是「内置清单里没有你要的那家」时用的 ──
