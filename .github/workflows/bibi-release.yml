@@ -144,7 +144,7 @@ jobs:
           $(cat release/SHA256SUMS.txt)
           \`\`\`
 
-          源代码：https://github.com/${GITHUB_REPOSITORY}/tree/${SHA}（AGPL-3.0）
+          源代码（AGPL-3.0）：<https://github.com/${GITHUB_REPOSITORY}/tree/${SHA}>
           EOF
 
           gh release create "$TAG" release/* \
