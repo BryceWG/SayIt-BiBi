@@ -2,7 +2,7 @@
 
 use super::types::*;
 use super::{
-    ai_ask, ai_ollama, ai_openai_compat, asr_deepseek, asr_doubao, asr_doubao_stream, asr_gemini,
+    ai_ask, ai_ollama, ai_openai_compat, asr_bibi, asr_deepseek, asr_doubao, asr_doubao_stream, asr_gemini,
     asr_gemini_live, asr_groq, asr_mimo, asr_openai_chat_audio, asr_openai_compat,
     asr_openai_realtime, asr_openrouter, asr_qwen, asr_qwen_audio_stream, asr_qwen_omni,
     asr_qwen_realtime, asr_xai,
@@ -184,6 +184,10 @@ pub async fn cloud_transcribe(request: CloudTranscribeRequest) -> Result<AsrResu
         // 实时字幕走 asr_xai 的 xai_live_*（前端 STREAM_COMMANDS）。
         "xai_stt" => {
             asr_xai::transcribe(&request.audio_b64, request.sample_rate, config, &request.hotwords).await
+        }
+        // 说点啥：整段音频两张模型都走手机的批量接口；边说边传走 bibi_ws_*（前端 STREAM_COMMANDS）。
+        "bibi_ws" | "bibi_transcribe" => {
+            asr_bibi::transcribe(&request.audio_b64, request.sample_rate, config).await
         }
         "deepseek_asr" => {
             asr_deepseek::transcribe(
@@ -401,6 +405,7 @@ pub async fn test_asr_connection(config: AsrProviderConfig) -> Result<TestResult
         // xAI 测 REST 而不是流式那条（和下面 OpenAI / Gemini 的做法相反）：同一把密钥
         // 两条路都用，REST 发一小段静音就能顺带验证额度；设置页的识别测试也走 REST。
         "xai_stt" => Ok(asr_xai::test_connection(&config).await),
+        "bibi_ws" | "bibi_transcribe" => Ok(asr_bibi::test_connection(&config).await),
         "groq_whisper" | "openai_transcribe" | "openai_compat_transcribe" => {
             Ok(asr_groq::test_connection(&config).await)
         }

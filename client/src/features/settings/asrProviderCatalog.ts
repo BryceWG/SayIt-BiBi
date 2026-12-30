@@ -21,7 +21,7 @@ import {
 import { t } from '@/i18n'
 
 export type AsrPlatform =
-  | 'doubao' | 'qwen' | 'mimo' | 'deepseek' | 'groq' | 'openai' | 'google' | 'openrouter' | 'xai'
+  | 'doubao' | 'qwen' | 'mimo' | 'deepseek' | 'groq' | 'openai' | 'google' | 'openrouter' | 'xai' | 'bibi'
   // 这个不是「一家服务商」，而是「一类协议」：地址由用户填，对面是谁我们不知道。
   | 'openai_compat'
 
@@ -46,6 +46,8 @@ export const ASR_PLATFORMS: Record<AsrPlatform, AsrPlatformInfo> = {
   google: { label: 'Google Gemini', consoleUrl: 'https://aistudio.google.com/apikey' },
   openrouter: { label: 'OpenRouter', consoleUrl: 'https://openrouter.ai/keys' },
   xai: { label: 'xAI', consoleUrl: 'https://console.x.ai/team/default/api-keys' },
+  // 密钥在手机上设置，没有控制台，链接指向项目主页
+  bibi: { get label() { return t('asrPlatform.bibi') }, consoleUrl: 'https://github.com/BryceWG/BiBi-Keyboard' },
   // consoleUrl 指向协议文档而不是某家控制台 —— 密钥去哪儿领取决于用户对接的是谁，
   // 我们给不出那个链接，能给的是「这条协议长什么样」。
   openai_compat: {
@@ -566,6 +568,36 @@ export const ASR_PROVIDERS: AsrProviderEntry[] = [
     models: [{ id: 'grok-voice-transcribe-2.0', provider: 'xai_stt', streaming: true }],
   },
   /**
+   * 说点啥（BiBi-Keyboard）：手机当识别引擎，实现在 providers/asr_bibi.rs。
+   * 两项是手机端的两个接口，不是两个模型；用哪个识别引擎在手机上选。
+   */
+  {
+    id: 'bibi',
+    get label() { return t('asrProvider.bibi') },
+    platform: 'bibi',
+    // 局域网直连，不需要海外网络
+    availability: 'mainland_china',
+    get blurb() { return t('asrProvider.bibiBlurb') },
+    urlPlaceholder: 'http://192.168.1.5:16482',
+    models: [
+      {
+        id: 'bibi-websocket',
+        provider: 'bibi_ws',
+        get blurb() { return t('asrProvider.bibiWsBlurb') },
+        streaming: true,
+        supportsCustomUrl: true,
+        requiresCustomUrl: true,
+      },
+      {
+        id: 'bibi-transcriptions',
+        provider: 'bibi_transcribe',
+        get blurb() { return t('asrProvider.bibiBatchBlurb') },
+        supportsCustomUrl: true,
+        requiresCustomUrl: true,
+      },
+    ],
+  },
+  /**
    * ── 「协议卡」：不是某一家服务商，而是「内置清单里没有你要的那家」时用的 ──
    *
    * 起因是 issue #67：内置清单穷举不完，而自建服务（whisper.cpp / faster-whisper /
@@ -669,6 +701,8 @@ const LEGACY_PROVIDERS: Record<string, { provider: string; model: string }> = {
   openrouter_transcribe: { provider: 'openrouter', model: 'openai/gpt-transcribe' },
   // 同 deepseek_asr：只是运行时键，放进来让「按运行时键找卡」认得出
   xai_stt: { provider: 'xai', model: 'grok-voice-transcribe-2.0' },
+  bibi_ws: { provider: 'bibi', model: 'bibi-websocket' },
+  bibi_transcribe: { provider: 'bibi', model: 'bibi-transcriptions' },
   // 协议卡合并前的两个 id。合并后都落到同一张卡上，模型名由用户自己填过，
   // 这里只给个兜底值 —— 真实值在 profile.model 里，迁移不会动它。
   // 协议交给 auto 重新探测：原来分成两张卡的时候，卡片 id 本身就是协议，

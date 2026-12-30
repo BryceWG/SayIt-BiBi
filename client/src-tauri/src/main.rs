@@ -1018,6 +1018,11 @@ fn main() {
             providers::asr_xai::xai_live_send,
             providers::asr_xai::xai_live_finish,
             providers::asr_xai::xai_live_close,
+            // BiBi-Keyboard remote recognition (BiBi Remote Protocol v1)
+            providers::asr_bibi::bibi_ws_open,
+            providers::asr_bibi::bibi_ws_send,
+            providers::asr_bibi::bibi_ws_finish,
+            providers::asr_bibi::bibi_ws_close,
             // Models (local model management)
             models::registry::list_available_models,
             models::registry::list_downloaded_models,

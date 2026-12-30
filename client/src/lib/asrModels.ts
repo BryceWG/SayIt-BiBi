@@ -71,6 +71,8 @@ const ASR_DISPLAY_MODEL_MAP: Record<string, string> = {
   gemini_live_transcribe: 'gemini-3.5-transcribe-live',
   openrouter_transcribe: 'openai/gpt-transcribe',
   xai_stt: 'grok-voice-transcribe-2.0',
+  bibi_ws: 'bibi-websocket',
+  bibi_transcribe: 'bibi-transcriptions',
   ...QWEN_OMNI_MODEL_MAP,
 }
 
@@ -209,6 +211,7 @@ const STREAMING_CAPABLE = new Set([
   'openai_live_transcribe',
   'gemini_live_transcribe',
   'xai_stt',
+  'bibi_ws',
 ])
 
 export function isStreamingDisplayCapable(provider: string): boolean {

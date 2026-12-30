@@ -74,6 +74,8 @@ describe('ASR_PROVIDERS 结构性不变量', () => {
       'gemini_transcribe', 'gemini_live_transcribe', 'openrouter_transcribe',
       // xAI /v1/stt：REST 与 WebSocket 都在 asr_xai.rs
       'xai_stt',
+      // 说点啥手机端的两个接口（asr_bibi.rs）
+      'bibi_ws', 'bibi_transcribe',
       // chat/completions + input_audio 那一套（asr_openai_chat_audio.rs）
       'qwen_chat_audio', 'openai_chat_audio', 'openai_chat_audio_standard',
       // /audio/transcriptions、地址由用户填（asr_groq.rs 的 OPENAI_COMPAT 档）
@@ -405,7 +407,8 @@ describe('ASR_PROVIDERS 结构性不变量', () => {
   /** requiresCustomUrl 只能出现在协议卡上：内置卡的地址是可选覆盖，不是必填。 */
   it('内置卡的地址是可选的，不是必填', () => {
     for (const entry of ASR_PROVIDERS) {
-      if (entry.customEndpoint) continue
+      // 说点啥连的是用户自己的手机，没有官方地址可用
+      if (entry.customEndpoint || entry.id === 'bibi') continue
       for (const model of asrModelsOf(entry)) {
         expect(model.requiresCustomUrl).toBeFalsy()
       }
@@ -882,6 +885,9 @@ describe('describeAsrMissing', () => {
   it('其它平台只要 API Key', () => {
     expect(describeAsrMissing(profile({ provider: 'mimo' }))).toBe('还没填 API Key')
     expect(describeAsrMissing(profile({ provider: 'mimo', apiKey: 'k' }))).toBe('')
+    // 说点啥：地址必填，密钥可以为空（手机端允许关掉鉴权）
+    expect(describeAsrMissing(profile({ provider: 'bibi', apiKey: 'k' }))).toBe('还没填接口地址')
+    expect(describeAsrMissing(profile({ provider: 'bibi', apiUrl: '192.168.1.5:16482' }))).toBe('')
   })
 })
 

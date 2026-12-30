@@ -150,7 +150,9 @@ export default function DiagnosticsPage() {
         const displayName = provider
           ? `${provider.label} (${asrModel || asrProvider})`
           : asrProvider
-        if (!asrApiKey) {
+        // 说点啥的密钥可以为空（手机端允许关掉鉴权），但必须带上手机地址
+        const isBibi = provider?.platform === 'bibi'
+        if (!asrApiKey && !isBibi) {
           items.push({ id: 'asr', label: t('diagnostics.health.asr'), status: 'error', detail: t('diagnostics.missingKey', { provider: displayName }) })
         } else {
           // 实际测试连通性
@@ -166,6 +168,7 @@ export default function DiagnosticsPage() {
                 api_key: asrApiKey,
                 app_id: await getSetting('cloudAsr.appId', '') as string,
                 ...(isQwenOmni && qwenOmniModel && { extra: { model: qwenOmniModel } }),
+                ...(isBibi && { extra: { baseUrl: await getSetting('cloudAsr.baseUrl', '') as string } }),
               },
             })
             items.push({ id: 'asr', label: t('diagnostics.health.asr'), status: result.ok ? 'ok' : 'error', detail: result.ok ? displayName : `${displayName} — ${result.message}` })

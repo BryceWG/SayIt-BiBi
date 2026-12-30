@@ -5,6 +5,7 @@ import type { ActiveAppContext, TextContext } from '../../types/appContext'
 import type { ClientRuntimeInfo } from '../../types/appApi'
 import type { AiConfigSnapshot, AiPolicy } from './aiPolicy'
 import type { ClientAiConfig } from './selectionAi'
+import type { BibiRequest } from './bibi'
 
 export type WorkMode = 'server' | 'cloud_api' | 'local'
 
@@ -111,6 +112,8 @@ export interface StartOptions {
    * （见 voiceActions/untranslated.ts）。只有翻译带它。
    */
   translateTarget?: string
+  /** 识别服务是说点啥（WebSocket）时才有：发给手机的润色选项和光标上下文，见 bibi.ts */
+  bibi?: BibiRequest
 }
 
 export interface StopOptions {

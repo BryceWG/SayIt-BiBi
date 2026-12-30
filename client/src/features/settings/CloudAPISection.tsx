@@ -782,7 +782,7 @@ export default function CloudAPISection() {
                 className={inputClass}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                {draftModelOption.requiresCustomUrl ? t('asr.apiUrlHint') : t('asr.apiUrlOptionalHint')}
+                {draftPlatform === 'bibi' ? t('asr.bibiUrlHint') : draftModelOption.requiresCustomUrl ? t('asr.apiUrlHint') : t('asr.apiUrlOptionalHint')}
               </p>
             </div>
           )}

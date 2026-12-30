@@ -8,6 +8,7 @@ import { aiProcessingAllowanceMs } from '../transcription/aiTimeout'
 import { getRuntimeServerAiSource } from '../transcription/serverAiSource'
 import { getServerAiAvailability, takeServerAiToast } from '../transcription/serverAiAvailability'
 import { loadSelectionAiConfig } from '../transcription/selectionAi'
+import { buildBibiRequest, takeBibiTextContext, usesBibiStreaming } from '../transcription/bibi'
 import { open as shellOpen } from '@tauri-apps/plugin-shell'
 import {
   defaultVoiceActionSettings,
@@ -54,7 +55,7 @@ import {
   stopInsertionTargetTracking,
 } from '../textInsertion'
 import { applyTextTransforms } from '../textPostProcess'
-import type { ActiveAppContext } from '../../types/appContext'
+import type { ActiveAppContext, TextContext } from '../../types/appContext'
 import type { ClientRuntimeInfo } from '../../types/appApi'
 import { OverlayService, type FailureRecovery } from './OverlayService'
 import { PasteService, type ProbeResult } from './PasteService'
@@ -1735,9 +1736,14 @@ export class RecorderOrchestrator {
       : intent === 'dictate' && this.settings.contextAwareWriting
     const contextAiOn = intent === 'ask' ? true : this.settings.aiEnabled
     const includeTextContext = contextFeatureOn && contextAiOn
+    // 说点啥：口述时总是把光标附近的文字交给手机（密码框除外，原生层不读），与上面两个开关无关
+    const bibi = await usesBibiStreaming(this.provider.mode)
+    const bibiContextOn = bibi && intent === 'dictate'
+    let bibiTextContext: TextContext | null = null
     try {
-      const recordingContext = await this.readRecordingContext(includeTextContext)
+      const recordingContext = await this.readRecordingContext(includeTextContext || bibiContextOn)
       activeAppContext = recordingContext.appContext as unknown as ActiveAppContext
+      if (bibiContextOn) bibiTextContext = takeBibiTextContext(activeAppContext, includeTextContext)
       this.run.cachedProbeResult = recordingContext.probe as unknown as ProbeResult
       addRuntimeEvent('info', 'recorder', 'Insertion probe cached at recording start', {
         probeId: this.run.cachedProbeResult.probeId,
@@ -2059,7 +2065,9 @@ export class RecorderOrchestrator {
       }
 
       // Both WebSocket and mic are ready — send start command
-      const started = this.provider.start(startOpts)
+      const started = this.provider.start(
+        bibi ? { ...startOpts, bibi: buildBibiRequest(intent, activeAppContext, bibiTextContext) } : startOpts,
+      )
       if (!started) {
         throw new Error('sendStart failed')
       }

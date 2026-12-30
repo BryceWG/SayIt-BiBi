@@ -121,7 +121,7 @@ describe('流式实时字幕判据', () => {
   it('有流式实现的几家都就绪，一次性那几家一律不就绪', () => {
     for (const provider of [
       'doubao_v2', 'qwen_audio_stream', 'openai_live_transcribe', 'gemini_live_transcribe',
-      'xai_stt',
+      'xai_stt', 'bibi_ws',
     ]) {
       expect(isStreamingDisplayCapable(provider)).toBe(true)
       expect(isStreamingDisplayReady(provider)).toBe(true)

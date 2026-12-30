@@ -157,6 +157,8 @@ pub const ALL_ASR_PROVIDERS: &[&str] = &[
     "gemini_live_transcribe",
     "openrouter_transcribe",
     "xai_stt",
+    "bibi_ws",
+    "bibi_transcribe",
 ];
 
 /// 千问 Audio 3.0 与 OpenAI Realtime 各自的客户端条数上限。
@@ -223,6 +225,8 @@ fn buffered_delivery(provider: &str, extra: &Value) -> HotwordDelivery {
         // asr_xai::transcribe → 重复的 `keyterm` 表单字段（专门的热词偏置字段）。
         // 和 openrouter 一样**没有真接口验证过**（没有 xAI key）。
         "xai_stt" => HotwordDelivery::Vocabulary,
+        // asr_bibi：热词由手机端管理，协议里没有传热词的字段
+        "bibi_ws" | "bibi_transcribe" => HotwordDelivery::ProtocolHasNoSlot,
         // 「OpenAI 兼容」那张卡：协议决定有没有热词。用户显式指定过就能确定，
         // auto 要等探测（结果在 asr_openai_compat 的 PROTOCOL_CACHE 里）。
         "openai_compat" => match extra.get("protocol").and_then(Value::as_str) {
@@ -269,6 +273,7 @@ fn streaming_delivery(provider: &str) -> Option<HotwordDelivery> {
         "gemini_live_transcribe" => Some(HotwordDelivery::ProtocolHasNoSlot),
         // asr_xai::ws_url → URL query 里重复的 `keyterm`
         "xai_stt" => Some(HotwordDelivery::Vocabulary),
+        "bibi_ws" => Some(HotwordDelivery::ProtocolHasNoSlot),
         _ => None,
     }
 }

@@ -67,6 +67,12 @@ interface StreamCommandSet {
   needsAppId?: boolean
   /** open 要带选定的模型（同一份协议下有多个模型的那几家） */
   needsModel?: boolean
+  /**
+   * 说点啥：open 要带手机地址和本次的润色选项、上下文。
+   * 手机同一时间只跑一个会话，所以停止录音时如果还没连上，要等它有结果再决定补不补传，
+   * 否则补传会被刚连上的那个会话顶成 409。
+   */
+  bibi?: boolean
 }
 
 /**
@@ -80,6 +86,7 @@ interface StreamCommandSet {
  *   · openai_live_transcribe  → OpenAI Realtime 转写会话（/v1/realtime?intent=transcription）
  *   · gemini_live_transcribe  → Gemini Live API（BidiGenerateContent）
  *   · xai_stt                 → xAI 流式 STT（wss://api.x.ai/v1/stt，二进制 PCM 帧）
+ *   · bibi_ws                 → 说点啥手机端（/v1/bibi/ws，二进制 PCM 帧）
  *
  * 这里只记住本次会话用的是哪一组，收尾时才不会去 finish 一条没开的会话。
  *
@@ -132,6 +139,14 @@ const STREAM_COMMANDS: Record<string, StreamCommandSet> = {
     close: 'xai_live_close',
     needsModel: true,
   },
+  bibi_ws: {
+    open: 'bibi_ws_open',
+    send: 'bibi_ws_send',
+    finish: 'bibi_ws_finish',
+    close: 'bibi_ws_close',
+    streamWithoutRealtime: true,
+    bibi: true,
+  },
 }
 
 /** 所有 close 命令。取消录音时逐个发，没有会话时每个都是无操作。 */
@@ -155,6 +170,8 @@ export class CloudAPIProvider implements TranscriptionProvider {
   private streamCommands: StreamCommandSet | null = null
   /** open 成功才置 true。仅 streamCommands 非空不代表连上了 */
   private streamReady = false
+  /** 本次建连流程，成功失败都会 resolve */
+  private streamStarting: Promise<void> = Promise.resolve()
   private streamStartTime = 0
   private pendingChunks: ArrayBuffer[] = []
   private flushTimer: ReturnType<typeof setInterval> | null = null
@@ -200,7 +217,7 @@ export class CloudAPIProvider implements TranscriptionProvider {
     this.sendLock = Promise.resolve()
 
     // 异步判断供应商并建连；所有异步步骤只使用本次 run 的 StartOptions 快照。
-    void this.tryStartRealtimeStream(runOpts.runId, runOpts)
+    this.streamStarting = this.tryStartRealtimeStream(runOpts.runId, runOpts)
 
     return true
   }
@@ -414,9 +431,13 @@ export class CloudAPIProvider implements TranscriptionProvider {
       const asrLanguage = resolveCloudAsrLanguage(asrProvider, await getSetting('cloudAsr.language', 'auto'))
       if (!this.isRunCurrent(runId)) return
 
+      const bibiBaseUrl = commands.bibi ? await getSetting('cloudAsr.baseUrl', '') as string : ''
+      if (!this.isRunCurrent(runId)) return
+
       const streamExtra = {
         ...(asrModel ? { model: asrModel } : {}),
         ...(asrLanguage ? { language: asrLanguage } : {}),
+        ...(commands.bibi ? { baseUrl: bibiBaseUrl, ...startOpts.bibi } : {}),
       }
       // 参数按各家 Rust open 的签名给，多给的会被忽略但少给的会让 open 失败
       const openArgs: Record<string, unknown> = {
@@ -533,6 +554,11 @@ export class CloudAPIProvider implements TranscriptionProvider {
       let asrMs = 0
       /** 流式收尾拿到了结果；为 false 时走下面的一次性上传 */
       let streamedOk = false
+
+      if (this.streamCommands?.bibi && !this.streamReady) {
+        await this.streamStarting
+        if (!this.isRunCurrent(runId)) return
+      }
 
       if (this.streamCommands && this.streamReady) {
         // 流式收尾：先置收尾标志（阻止新音频入队/定时器再发），停定时器，
